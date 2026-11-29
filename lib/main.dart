@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:open_file/open_file.dart';
@@ -36,13 +37,13 @@ class _WebViewScreenState extends State<WebViewScreen> {
   late final WebViewController controller;
 
   // ============ LOCKED SCHOOL ID - SET AT BUILD TIME ============
-  static const String schoolId = String.fromEnvironment('SCHOOL_ID', defaultValue: 'impact pvt');
-  static const String schoolName = String.fromEnvironment('SCHOOL_NAME', defaultValue: 'Impact PVT');
+  static const String schoolId = String.fromEnvironment('SCHOOL_ID', defaultValue: 'thunga cdss');
+  static const String schoolName = String.fromEnvironment('SCHOOL_NAME', defaultValue: 'Thunga CDSS');
   // =============================================================
 
   // ============ DEVELOPER CONTACT LINKS ========================
   // TODO: Replace with your actual WhatsApp number (e.g., 265991234567) and Facebook page link
-  static const String whatsappNumber = '265882192585'; 
+  static const String whatsappNumber = '265882192585';
   static const String facebookUrl = 'https://www.facebook.com/john.liwinya';
   // =============================================================
 
@@ -53,14 +54,14 @@ class _WebViewScreenState extends State<WebViewScreen> {
 
   String get markEntryUrl =>
       'https://lugopvisionaryrms.github.io/lugop-portal/?school=${Uri.encodeComponent(schoolId)}';
-  
+
   String get reportPortalUrl =>
       'https://livingundergodofpossibilities.github.io/report-view/report.html?school=${Uri.encodeComponent(schoolId)}';
 
   @override
   void initState() {
     super.initState();
-    
+
     controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..addJavaScriptChannel(
@@ -79,7 +80,7 @@ class _WebViewScreenState extends State<WebViewScreen> {
         NavigationDelegate(
           onNavigationRequest: (NavigationRequest request) {
             final url = request.url.toLowerCase();
-            
+
             // If web tries to logout, send back to dashboard
             if (url.contains('logout') || url == 'about:blank' || url == 'about:blank#blocked') {
               controller.loadRequest(Uri.parse(markEntryUrl));
@@ -144,6 +145,82 @@ class _WebViewScreenState extends State<WebViewScreen> {
         ),
       )
       ..loadRequest(Uri.parse(markEntryUrl));
+  }
+
+  // Show themed confirmation dialog before exiting LUGOP RMS
+  Future<void> _showExitConfirmationDialog() async {
+    if (!mounted) return;
+
+    final shouldExit = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
+          contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+          actionsPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          title: Row(
+            children: const [
+              Icon(Icons.exit_to_app, color: Color(0xFF0066CC), size: 24),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Exit LUGOP RMS?',
+                  style: TextStyle(
+                    color: Color(0xFF0066CC),
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          content: const Text(
+            'Are you sure you want to exit the application?',
+            style: TextStyle(
+              fontSize: 15,
+              color: Colors.black87,
+              height: 1.35,
+            ),
+          ),
+          actions: [
+            TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFF0066CC),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              ),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text(
+                'CANCEL',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF0066CC),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text(
+                'EXIT',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (shouldExit == true && mounted) {
+      await SystemNavigator.pop();
+    }
   }
 
   // Helper method to launch external apps (WhatsApp & Facebook)
@@ -222,7 +299,7 @@ class _WebViewScreenState extends State<WebViewScreen> {
   Future<void> _saveAndOpenPdfFromJson(String jsonPayload) async {
     try {
       if (!mounted) return;
-      
+
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Downloading LUGOP Report Card...'),
@@ -289,7 +366,7 @@ class _WebViewScreenState extends State<WebViewScreen> {
         if (await controller.canGoBack()) {
           await controller.goBack();
         } else {
-          if (context.mounted) Navigator.of(context).pop();
+          await _showExitConfirmationDialog();
         }
       },
       child: Scaffold(
